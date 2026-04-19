@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SwapSpace - Buy & Sell Everything</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Space Grotesk', 'sans-serif'],
+                    },
+                    colors: {
+                        primary: '#FF6B35',
+                        secondary: '#004E89',
+                        dark: '#1A1A2E',
+                        light: '#F7F7F2'
+                    },
+                    animation: {
+                        'float': 'float 6s ease-in-out infinite',
+                        'slide-up': 'slideUp 0.5s ease-out',
+                        'fade-in': 'fadeIn 0.3s ease-out',
+                    },
+                    keyframes: {
+                        float: {
+                            '0%, 100%': { transform: 'translateY(0)' },
+                            '50%': { transform: 'translateY(-20px)' },
+                        },
+                        slideUp: {
+                            '0%': { transform: 'translateY(20px)', opacity: '0' },
+                            '100%': { transform: 'translateY(0)', opacity: '1' },
+                        },
+                        fadeIn: {
+                            '0%': { opacity: '0' },
+                            '100%': { opacity: '1' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F7F7F2;
+            overflow-x: hidden;
+        }
+        
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f1f1;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #FF6B35;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #e55a2b;
+        }
+
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.7);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        .product-card {
+            transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .product-card:hover {
+            transform: translateY(-8px) scale(1.02);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.2);
+        }
+
+        .category-pill {
+            transition: all 0.3s ease;
+        }
+        .category-pill.active {
+            background-color: #1A1A2E;
+            color: white;
+            transform: scale(1.05);
+        }
+
+        .loader {
+            border-top-color: #FF6B35;
+            -webkit-animation: spinner 1.5s linear infinite;
+            animation: spinner 1.5s linear infinite;
+        }
+        @keyframes spinner {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Blob Backgrounds */
+        .blob {
+            position: absolute;
+            filter: blur(80px);
+            z-index: -1;
+            opacity: 0.6;
+            animation: float 10s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="text-dark antialiased">
+
+    <!-- Background Blobs -->
+    <div class="blob bg-orange-300 w-96 h-96 rounded-full top-0 left-0 -translate-x-1/2 -translate-y-1/2"></div>
+    <div class="blob bg-blue-300 w-80 h-80 rounded-full bottom-0 right-0 translate-x-1/3 translate-y-1/3 animation-delay-2000"></div>
+
+    <!-- Navigation -->
+    <nav class="fixed w-full z-50 glass-panel border-b border-gray-200/50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex justify-between items-center h-20">
+                <div class="flex items-center gap-2 cursor-pointer" onclick="window.scrollTo({top:0, behavior:'smooth'})">
+                    <div class="w-10 h-10 bg-primary rounded-xl flex items-center justify-center text-white font-bold text-xl transform rotate-3">S</div>
+                    <span class="font-display font-bold text-2xl tracking-tight">SwapSpace</span>
+                </div>
+                
+                <div class="hidden md:flex items-center space-x-8">
+                    <button onclick="filterCategory('all')" class="text-gray-600 hover:text-primary font-medium transition-colors">Explore</button>
+                    <button onclick="scrollToSection('how-it-works')" class="text-gray-600 hover:text-primary font-medium transition-colors">How it Works</button>
+                    <button onclick="openSellModal()" class="bg-dark text-white px-6 py-2.5 rounded-full font-medium hover:bg-primary transition-all transform hover:scale-105 shadow-lg">
+                        Sell Item
+                    </button>
+                </div>
+
+                <!-- Mobile Menu Button -->
+                <button class="md:hidden p-2 rounded-lg hover:bg-gray-100" onclick="toggleMobileMenu()">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                </button>
+            </div>
+        </div>
+        
+        <!-- Mobile Menu -->
+        <div id="mobile-menu" class="hidden md:hidden glass-panel border-t border-gray-200">
+            <div class="px-4 pt-2 pb-6 space-y-2">
+                <button onclick="filterCategory('all'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50">Explore</button>
+                <button onclick="scrollToSection('how-it-works'); toggleMobileMenu()" class="block w-full text-left px-3 py-2 rounded-md text-base font-medium text-gray-700 hover:bg-gray-50">How it Works</button>
+                <button onclick="openSellModal(); toggleMobileMenu()" class="block w-full text-center mt-4 bg-primary text-white px-6 py-3 rounded-xl font-bold">Sell Item</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header class="relative pt-32 pb-20 lg:pt-48 lg:pb-32 overflow-hidden">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+            <div class="text-center max-w-3xl mx-auto">
+                <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/80 border border-gray-200 shadow-sm mb-8 animate-fade-in">
+                    <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                    <span class="text-sm font-medium text-gray-600">1,240+ items sold this week</span>
+                </div>
+                
+                <h1 class="font-display text-5xl md:text-7xl font-bold text-dark mb-6 leading-tight animate-slide-up">
+                    Buy & Sell <br>
+                    <span class="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-600">Everything</span>
+                </h1>
+                
+                <p class="text-xl text-gray-600 mb-10 leading-relaxed animate-slide-up" style="animation-delay: 0.1s">
+                    The modern marketplace for your community. From vintage furniture to the latest tech, find your next treasure or turn clutter into cash.
+                </p>
+
+                <div class="flex flex-col sm:flex-row gap-4 justify-center animate-slide-up" style="animation-delay: 0.2s">
+                    <button onclick="scrollToSection('marketplace')" class="px-8 py-4 bg-dark text-white rounded-full font-bold text-lg hover:bg-primary transition-all transform hover:scale-105 shadow-xl flex items-center justify-center gap-2">
+                        Start Exploring
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"></path></svg>
+                    </button>
+                    <button onclick="openSellModal()" class="px-8 py-4 bg-white text-dark border-2 border-dark rounded-full font-bold text-lg hover:bg-gray-50 transition-all flex items-center justify-center gap-2">
+                        Sell an Item
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Stats Section -->
+    <section class="py-10 border-y border-gray-200 bg-white/50 backdrop-blur-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-8 text-center">
+                <div class="p-4">
+                    <div class="text-3xl font-display font-bold text-dark">12k+</div>
+                    <div class="text-sm text-gray-500 mt-1">Active Listings</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-3xl font-display font-bold text-dark">8.5k</div>
+                    <div class="text-sm text-gray-500 mt-1">Happy Users</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-3xl font-display font-bold text-dark">$2.4M</div>
+                    <div class="text-sm text-gray-500 mt-1">Value Traded</div>
+                </div>
+                <div class="p-4">
+                    <div class="text-3xl font-display font-bold text-dark">0%</div>
+                    <div class="text-sm text-gray-500 mt-1">Commission Fees</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Marketplace Section -->
+    <section id="marketplace" class="py-20 relative">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row justify-between items-end mb-12 gap-6">
+                <div>
+                    <h2 class="font-display text-4xl font-bold text-dark mb-4">Fresh Listings</h2>
+                    <p class="text-gray-600">Discover what your neighbors are selling today.</p>
+                </div>
+                
+                <!-- Search & Filter -->
+                <div class="w-full md:w-auto flex flex-col sm:flex-row gap-4">
+                    <div class="relative">
+                        <input type="text" id="searchInput" placeholder="Search items..." 
+                            class="w-full sm:w-64 pl-10 pr-4 py-3 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all bg-white/80 backdrop-blur-sm"
+                            oninput="handleSearch(this.value)">
+                        <svg class="w-5 h-5 text-gray-400 absolute left-3 top-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Categories -->
+            <div class="flex gap-3 overflow-x-auto pb-6 mb-6 scrollbar-hide" id="categoryContainer">
+                <!-- Injected by JS -->
+            </div>
+
+            <!-- Product Grid -->
+            <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+                <!-- Injected by JS -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="emptyState" class="hidden text-center py-20">
+                <div class="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <svg class="w-10 h-10 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                </div>
+                <h3 class="text-xl font-bold text-dark mb-2">No items found</h3>
+                <p class="text-gray-500">Try adjusting your search or category filters.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- How it Works -->
+    <section id="how-it-works" class="py-20 bg-white">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-16">
+                <h2 class="font-display text-4xl font-bold text-dark mb-4">How SwapSpace Works</h2>
+                <p class="text-gray-600 max-w-2xl mx-auto">Three simple steps to start buying or selling in your community.</p>
+            </div>
+
+            <div class="grid md:grid-cols-3 gap-12">
+                <div class="relative group">
+                    <div class="w-16 h-16 bg-orange-100 rounded-2xl flex items-center justify-center text-primary mb-6 group-hover:scale-110 transition-transform">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">1. Snap & List</h3>
+                    <p class="text-gray-600 leading-relaxed">Take photos, set a price, and publish your item in under 60 seconds. No complicated forms.</p>
+                </div>
+
+                <div class="relative group">
+                    <div class="w-16 h-16 bg-blue-100 rounded-2xl flex items-center justify-center text-secondary mb-6 group-hover:scale-110 transition-transform">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">2. Chat & Negotiate</h3>
+                    <p class="text-gray-600 leading-relaxed">Message buyers or sellers securely within the app. Agree on a price and pickup location.</p>
+                </div>
+
+                <div class="relative group">
+                    <div class="w-16 h-16 bg-green-100 rounded-2xl flex items-center justify-center text-green-600 mb-6 group-hover:scale-110 transition-transform">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
+                    </div>
+                    <h3 class="text-xl font-bold mb-3">3. Exchange & Pay</h3>
+                    <p class="text-gray-600 leading-relaxed">Meet locally or ship nationwide. We handle the secure payment processing for you.</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="bg-dark text-white py-12 border-t border-gray-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="grid md:grid-cols-4 gap-8 mb-8">
+                <div class="col-span-1 md:col-span-2">
+                    <div class="flex items-center gap-2 mb-4">
+                        <div class="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white font-bold">S</div>
+                        <span class="font-display font-bold text-xl">SwapSpace</span>
+                    </div>
+                    <p class="text-gray-400 max-w-sm">The peer-to-peer marketplace that puts community first. Buy, sell, and connect with people near you.</p>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Marketplace</h4>
+                    <ul class="space-y-2 text-gray-400">
+                        <li><a href="#" class="hover:text-primary transition-colors">Electronics</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Fashion</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Home & Garden</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Vehicles</a></li>
+                    </ul>
+                </div>
+                <div>
+                    <h4 class="font-bold mb-4">Company</h4>
+                    <ul class="space-y-2 text-gray-400">
+                        <li><a href="#" class="hover:text-primary transition-colors">About Us</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Safety Tips</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Privacy Policy</a></li>
+                        <li><a href="#" class="hover:text-primary transition-colors">Contact</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="border-t border-gray-800 pt-8 flex flex-col md:flex-row justify-between items-center gap-4">
+                <p class="text-gray-500 text-sm"> 2026 SwapSpace Inc. All rights reserved.</p>
+                <div class="flex gap-6">
+                    <a href="#" class="text-gray-400 hover:text-white transition-colors"><span class="sr-only">Twitter</span><svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path d="M8.29 20.251c7.547 0 11.675-6.253 11.675-11.675 0-.178 0-.355-.012-.53A8.348 8.348 0 0022 5.92a8.19 8.19 0 01-2.357.646 4.118 4.118 0 001.804-2.27 8.224 8.224 0 01-2.605.996 4.107 4.107 0 00-6.993 3.743 11.65 11.65 0 01-8.457-4.287 4.106 4.106 0 001.27 5.477A4.072 4.072 0 012.8 9.713v.052a4.105 4.105 0 003.292 4.022 4.095 4.095 0 01-1.853.07 4.108 4.108 0 003.834 2.85A8.233 8.233 0 012 18.407a11.616 11.616 0 006.29 1.84"></path></svg></a>
+                    <a href="#" class="text-gray-400 hover:text-white transition-colors"><span class="sr-only">GitHub</span><svg class="h-6 w-6" fill="currentColor" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z" clip-rule="evenodd"></path></svg></a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Sell Modal -->
+    <div id="sellModal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onclick="closeSellModal()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+            <div class="bg-white rounded-3xl w-full max-w-lg p-8 shadow-2xl transform transition-all scale-95 opacity-0 pointer-events-auto" id="sellModalContent">
+                <div class="flex justify-between items-center mb-6">
+                    <h3 class="text-2xl font-display font-bold text-dark">Sell an Item</h3>
+                    <button onclick="closeSellModal()" class="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                        <svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+                
+                <form onsubmit="handleSellSubmit(event)" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Item Title</label>
+                        <input type="text" id="itemTitle" required class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" placeholder="e.g., Vintage Leather Jacket">
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Price ($)</label>
+                            <input type="number" id="itemPrice" required min="0" step="0.01" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all" placeholder="0.00">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Category</label>
+                            <select id="itemCategory" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all bg-white">
+                                <option value="Electronics">Electronics</option>
+                                <option value="Fashion">Fashion</option>
+                                <option value="Home">Home</option>
+                                <option value="Vehicles">Vehicles</option>
+                                <option value="Sports">Sports</option>
+                                <option value="Art">Art</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Condition</label>
+                        <div class="flex gap-2">
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="condition" value="New" class="peer sr-only" checked>
+                                <div class="text-center py-2 rounded-lg border border-gray-200 peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all text-sm">New</div>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="condition" value="Like New" class="peer sr-only">
+                                <div class="text-center py-2 rounded-lg border border-gray-200 peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all text-sm">Like New</div>
+                            </label>
+                            <label class="flex-1 cursor-pointer">
+                                <input type="radio" name="condition" value="Used" class="peer sr-only">
+                                <div class="text-center py-2 rounded-lg border border-gray-200 peer-checked:bg-primary peer-checked:text-white peer-checked:border-primary transition-all text-sm">Used</div>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Description</label>
+                        <textarea id="itemDesc" rows="3" class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-primary focus:ring-2 focus:ring-primary/20 outline-none transition-all resize-none" placeholder="Describe your item..."></textarea>
+                    </div>
+
+                    <div class="border-2 border-dashed border-gray-300 rounded-xl p-6 text-center hover:border-primary transition-colors cursor-pointer group">
+                        <div class="text-gray-400 group-hover:text-primary transition-colors">
+                            <svg class="w-8 h-8 mx-auto mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                            <span class="text-sm font-medium">Click to upload photos</span>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full py-4 bg-dark text-white rounded-xl font-bold text-lg hover:bg-primary transition-all transform hover:scale-[1.02] shadow-lg mt-2">
+                        Publish Listing
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Product Detail Modal -->
+    <div id="productModal" class="fixed inset-0 z-[60] hidden">
+        <div class="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity" onclick="closeProductModal()"></div>
+        <div class="absolute inset-0 flex items-center justify-center p-4 pointer-events-none">
+            <div class="bg-white rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-y-auto shadow-2xl transform transition-all scale-95 opacity-0 pointer-events-auto" id="productModalContent">
+                <div class="grid md:grid-cols-2">
+                    <div class="relative h-64 md:h-auto bg-gray-100">
+                        <img id="modalImage" src="" alt="" class="w-full h-full object-cover">
+                        <button onclick="closeProductModal()" class="absolute top-4 left-4 p-2 bg-white/80 backdrop-blur rounded-full hover:bg-white transition-colors md:hidden">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                    </div>
+                    <div class="p-8 relative">
+                        <button onclick="closeProductModal()" class="absolute top-4 right-4 p-2 hover:bg-gray-100 rounded-full transition-colors hidden md:block">
+                            <svg class="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                        </button>
+                        
+                        <div class="mb-6">
+                            <div class="flex items-center gap-2 mb-2">
+                                <span id="modalCategory" class="px-3 py-1 bg-gray-100 rounded-full text-xs font-bold text-gray-600 uppercase tracking-wider">Category</span>
+                                <span id="modalCondition" class="px-3 py-1 bg-green-100 rounded-full text-xs font-bold text-green-700 uppercase tracking-wider">New</span>
+                            </div>
+                            <h2 id="modalTitle" class="text-3xl font-display font-bold text-dark mb-2">Product Title</h2>
+                            <div class="flex items-baseline gap-1">
+                                <span class="text-3xl font-bold text-primary">$<span id="modalPrice">0</span></span>
+                                <span class="text-gray-400 text-sm">negotiable</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-6">
+                            <div>
+                                <h4 class="font-bold text-dark mb-2">Description</h4>
+                                <p id="modalDesc" class="text-gray-600 leading-relaxed">Description goes here.</p>
+                            </div>
+
+                            <div class="flex items-center gap-4 p-4 bg-gray-50 rounded-xl">
+                                <div class="w-12 h-12 bg-gradient-to-br from-primary to-purple-600 rounded-full flex items-center justify-center text-white font-bold text-xl">
+                                    <span id="modalSellerInitial">U</span>
+                                </div>
+                                <div>
+                                    <div id="modalSeller" class="font-bold text-dark">Username</div>
+                                    <div class="text-sm text-gray-500">Member since 2024 • 12 sales</div>
+                                </div>
+                                <button class="ml-auto px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm font-medium hover:bg-gray-50 transition-colors">View Profile</button>
+                            </div>
+
+                            <div class="flex gap-3 pt-4">
+                                <button onclick="simulateBuy()" class="flex-1 py-3 bg-primary text-white rounded-xl font-bold hover:bg-orange-600 transition-all transform hover:scale-[1.02] shadow-lg shadow-orange-500/30">
+                                    Buy Now
+                                </button>
+                                <button onclick="simulateChat()" class="flex-1 py-3 bg-dark text-white rounded-xl font-bold hover:bg-gray-800 transition-all transform hover:scale-[1.02]">
+                                    Chat with Seller
+                                </button>
+                            </div>
+                            
+                            <div class="flex items-center gap-2 text-sm text-gray-500 justify-center">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                                <span>Local pickup available • 2.4 miles away</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed bottom-8 right-8 z-[70] transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-dark text-white px-6 py-4 rounded-2xl shadow-2xl flex items-center gap-3">
+            <div class="w-8 h-8 bg-green-500 rounded-full flex items-center justify-center">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+            </div>
+            <div>
+                <h4 id="toastTitle" class="font-bold text-sm">Success</h4>
+                <p id="toastMessage" class="text-xs text-gray-300">Operation completed.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data
+        const categories = [
+            { id: 'all', name: 'All Items', icon: 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z' },
+            { id: 'Electronics', name: 'Electronics', icon: 'M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z' },
+            { id: 'Fashion', name: 'Fashion', icon: 'M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z' },
+            { id: 'Home', name: 'Home', icon: 'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6' },
+            { id: 'Vehicles', name: 'Vehicles', icon: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4' },
+            { id: 'Sports', name: 'Sports', icon: 'M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064' },
+            { id: 'Art', name: 'Art & Collectibles', icon: 'M7 21a4 4 0 01-4-4V5a2 2 0 012-2h4a2 2 0 012 2v12a4 4 0 01-4 4zm0 0h12a2 2 0 002-2v-4a2 2 0 00-2-2h-2.343M11 7.343l1.657-1.657a2 2 0 012.828 0l2.829 2.829a2 2 0 010 2.828l-8.486 8.485M7 17h.01' }
+        ];
+
+        let products = [
+            { id: 1, title: 'Vintage Film Camera', price: 120, category: 'Electronics', condition: 'Used', seller: 'Alex M.', image: 'https://images.unsplash.com/photo-1526170375885-4d8ecf77b99f?auto=format&fit=crop&w=800&q=80', desc: 'Classic 35mm film camera in working condition. Includes original leather case.' },
+            { id: 2, title: 'Leather Weekend Bag', price: 85, category: 'Fashion', condition: 'Like New', seller: 'Sarah K.', image: 'https://images.unsplash.com/photo-1553062407-98eeb64c6a62?auto=format&fit=crop&w=800&q=80', desc: 'Genuine leather duffle bag, barely used. Perfect for short trips.' },
+            { id: 3, title: 'Mid-Century Lamp', price: 45, category: 'Home', condition: 'Used', seller: 'Mike R.', image: 'https://images.unsplash.com/photo-1507473888900-52e1adad5420?auto=format&fit=crop&w=800&q=80', desc: 'Beautiful brass floor lamp from the 1960s. Rewired and ready to use.' },
+            { id: 4, title: 'Mountain Bike', price: 350, category: 'Sports', condition: 'Used', seller: 'Jenny L.', image: 'https://images.unsplash.com/photo-1532298229144-0ec0c57515c7?auto=format&fit=crop&w=800&q=80', desc: 'Trek mountain bike, 21 speed. Recently tuned up with new tires.' },
+            { id: 5, title: 'Mechanical Keyboard', price: 150, category: 'Electronics', condition: 'New', seller: 'Dev Guy', image: 'https://images.unsplash.com/photo-1595225476474-87563907a212?auto=format&fit=crop&w=800&q=80', desc: 'Custom built mechanical keyboard with Cherry MX Blue switches and PBT keycaps.' },
+            { id: 6, title: 'Abstract Canvas', price: 200, category: 'Art', condition: 'New', seller: 'Art Studio', image: 'https://images.unsplash.com/photo-1541963463532-d68292c34b19?auto=format&fit=crop&w=800&q=80', desc: 'Original abstract painting, 24x36 inches. Acrylic on gallery-wrapped canvas.' },
+            { id: 7, title: 'Ceramic Plant Set', price: 35, category: 'Home', condition: 'New', seller: 'Plant Mom', image: 'https://images.unsplash.com/photo-1485955900006-10f4d324d411?auto=format&fit=crop&w=800&q=80', desc: 'Set of 3 handmade ceramic planters. Drainage holes included.' },
+            { id: 8, title: 'Denim Jacket', price: 40, category: 'Fashion', condition: 'Used', seller: 'Thrift Store', image: 'https://images.unsplash.com/photo-1576871337632-b9aef4c17ab9?auto=format&fit=crop&w=800&q=80', desc: 'Vintage oversized denim jacket. Size L. Distressed details.' },
+            { id: 9, title: 'Smart Watch', price: 199, category: 'Electronics', condition: 'Like New', seller: 'Techie', image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&w=800&q=80', desc: 'Latest generation smartwatch. Comes with charger and extra band.' },
+            { id: 10, title: 'Skateboard Deck', price: 55, category: 'Sports', condition: 'New', seller: 'Sk8er', image: 'https://images.unsplash.com/photo-1520045892732-304bc3ac5d8e?auto=format&fit=crop&w=800&q=80', desc: 'Pro model deck, 8.25 width. Still in shrink wrap.' },
+            { id: 11, title: 'Coffee Table', price: 80, category: 'Home', condition: 'Used', seller: 'Furniture Co', image: 'https://images.unsplash.com/photo-1532372320572-cda25653a26d?auto=format&fit=crop&w=800&q=80', desc: 'Solid wood coffee table. Some wear on the surface but structurally perfect.' },
+            { id: 12, title: 'Running Shoes', price: 65, category: 'Fashion', condition: 'Like New', seller: 'Runner', image: 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=80', desc: 'Size 10.5 running shoes. Only worn twice, wrong size for me.' }
+        ];
+
+        let currentCategory = 'all';
+        let searchQuery = '';
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            renderCategories();
+            renderProducts();
+        });
+
+        // Render Functions
+        function renderCategories() {
+            const container = document.getElementById('categoryContainer');
+            container.innerHTML = categories.map(cat => `
+                <button onclick="filterCategory('${cat.id}')" 
+                    class="category-pill flex items-center gap-2 px-6 py-3 rounded-full bg-white border border-gray-200 whitespace-nowrap hover:border-primary hover:text-primary ${currentCategory === cat.id ? 'active' : 'text-gray-600'}">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="${cat.icon}"></path></svg>
+                    <span class="font-medium">${cat.name}</span>
+                </button>
+            `).join('');
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('productGrid');
+            const emptyState = document.getElementById('emptyState');
+            
+            const filtered = products.filter(p => {
+                const matchesCategory = currentCategory === 'all' || p.category === currentCategory;
+                const matchesSearch = p.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+                                    p.desc.toLowerCase().includes(searchQuery.toLowerCase());
+                return matchesCategory && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            grid.innerHTML = filtered.map((product, index) => `
+                <div class="product-card bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm cursor-pointer group animate-fade-in" 
+                     style="animation-delay: ${index * 0.05}s"
+                     onclick="openProductModal(${product.id})">
+                    <div class="relative h-64 overflow-hidden bg-gray-100">
+                        <img src="${product.image}" alt="${product.title}" class="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110">
+                        <div class="absolute top-3 right-3">
+                            <span class="px-3 py-1 bg-white/90 backdrop-blur rounded-full text-xs font-bold text-dark shadow-sm">${product.condition}</span>
+                        </div>
+                        <div class="absolute inset-0 bg-black/0 group-hover:bg-black/10 transition-colors duration-300"></div>
+                    </div>
+                    <div class="p-5">
+                        <div class="flex justify-between items-start mb-2">
+                            <h3 class="font-bold text-lg text-dark line-clamp-1 group-hover:text-primary transition-colors">${product.title}</h3>
+                            <span class="font-display font-bold text-primary">$${product.price}</span>
+                        </div>
+                        <p class="text-gray-500 text-sm mb-4 line-clamp-2">${product.desc}</p>
+                        <div class="flex items-center justify-between pt-4 border-t border-gray-100">
+                            <div class="flex items-center gap-2">
+                                <div class="w-6 h-6 rounded-full bg-gradient-to-br from-primary to-purple-600 flex items-center justify-center text-white text-xs font-bold">
+                                    ${product.seller.charAt(0)}
+                                </div>
+                                <span class="text-xs text-gray-500 font-medium">${product.seller}</span>
+                            </div>
+                            <button class="text-primary text-sm font-bold hover:underline">View Details</button>
+                        </div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Actions
+        function filterCategory(catId) {
+            currentCategory = catId;
+            renderCategories();
+            renderProducts();
+            // Smooth scroll to grid if not already there
+            const grid = document.getElementById('marketplace');
+            if (window.scrollY < grid.offsetTop - 200) {
+                grid.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+
+        function handleSearch(query) {
+            searchQuery = query;
+            renderProducts();
+        }
+
+        function scrollToSection(id) {
+            document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function toggleMobileMenu() {
+            const menu = document.getElementById('mobile-menu');
+            menu.classList.toggle('hidden');
+        }
+
+        // Modals
+        function openSellModal() {
+            const modal = document.getElementById('sellModal');
+            const content = document.getElementById('sellModalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeSellModal() {
+            const modal = document.getElementById('sellModal');
+            const content = document.getElementById('sellModalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function handleSellSubmit(e) {
+            e.preventDefault();
+            const title = document.getElementById('itemTitle').value;
+            const price = parseFloat(document.getElementById('itemPrice').value);
+            const category = document.getElementById('itemCategory').value;
+            const condition = document.querySelector('input[name="condition"]:checked').value;
+            const desc = document.getElementById('itemDesc').value;
+
+            const newProduct = {
+                id: Date.now(),
+                title,
+                price,
+                category,
+                condition,
+                desc: desc || 'No description provided.',
+                seller: 'You',
+                image: 'https://images.unsplash.com/photo-1557800636-894a64c1696f?auto=format&fit=crop&w=800&q=80' // Placeholder for uploaded image
+            };
+
+            products.unshift(newProduct);
+            renderProducts();
+            closeSellModal();
+            e.target.reset();
+            showToast('Listing Published!', 'Your item is now live on the marketplace.');
+            
+            // Scroll to top of grid to see new item
+            document.getElementById('marketplace').scrollIntoView({ behavior: 'smooth' });
+        }
+
+        function openProductModal(id) {
+            const product = products.find(p => p.id === id);
+            if (!product) return;
+
+            document.getElementById('modalImage').src = product.image;
+            document.getElementById('modalTitle').textContent = product.title;
+            document.getElementById('modalPrice').textContent = product.price;
+            document.getElementById('modalCategory').textContent = product.category;
+            document.getElementById('modalCondition').textContent = product.condition;
+            document.getElementById('modalDesc').textContent = product.desc;
+            document.getElementById('modalSeller').textContent = product.seller;
+            document.getElementById('modalSellerInitial').textContent = product.seller.charAt(0);
+
+            const modal = document.getElementById('productModal');
+            const content = document.getElementById('productModalContent');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                content.classList.remove('scale-95', 'opacity-0');
+                content.classList.add('scale-100', 'opacity-100');
+            }, 10);
+        }
+
+        function closeProductModal() {
+            const modal = document.getElementById('productModal');
+            const content = document.getElementById('productModalContent');
+            content.classList.remove('scale-100', 'opacity-100');
+            content.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function simulateBuy() {
+            closeProductModal();
+            setTimeout(() => {
+                showToast('Order Placed!', 'The seller has been notified.');
+            }, 300);
+        }
+
+        function simulateChat() {
+            showToast('Chat Opened', 'You can now message the seller.');
+        }
+
+        function showToast(title, message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastTitle').textContent = title;
+            document.getElementById('toastMessage').textContent = message;
+            
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        // Close modals on escape key
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeSellModal();
+                closeProductModal();
+            }
+        });
+    </script>
+</body>
+</html>
